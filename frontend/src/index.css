@@ -1,10 +1,4 @@
-@import "@fontsource-variable/geist-mono";
 @import "uplot/dist/uPlot.min.css";
-
-body {
-  /* A plain white page: the only boxes on it are the ones that mean something. */
-  background: var(--mantine-color-white);
-}
 
 /* Readings that update twice a second must not reflow as digits change, and
    columns must line up down the whole table. */

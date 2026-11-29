@@ -56,12 +56,5 @@
 
 /* The run's fixed facts (RUN / NEXT, PROFILE) and its state, on one line. */
 .mte-runtags { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.mte-tagkey { all: unset; cursor: pointer; }
-.mte-tagkey:disabled { cursor: default; opacity: .6; }
-.mte-tagkey:hover:not(:disabled) .neon-fixed { border-color: var(--neon-accent); }
-.mte-tagkey:focus-visible .neon-fixed { outline: 2px solid var(--neon-accent); outline-offset: 1px; }
-.mte-nextedit { display: inline-flex; align-items: center; gap: 6px; }
-.mte-nextedit .neon-input { width: 80px; height: 24px; padding: 0 6px; box-sizing: border-box; font-size: var(--neon-fs-small); }
-.mte-nextedit .neon-command { height: 24px; }
 /* Monitor mode's one-line summary of what is being watched. */
 .mte-summary { height: var(--neon-control); display: flex; align-items: center; padding: 0 12px; background: var(--neon-panel); white-space: pre; overflow: hidden; text-overflow: ellipsis; }

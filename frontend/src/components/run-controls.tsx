@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  Button,
   Checkbox,
   Group,
   Input,
@@ -10,11 +9,9 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from "@mantine/core";
-import { Play, Square } from "lucide-react";
 
-import { Choice, Command, Hold, Readout, StateDot, Tag, type Tone } from "@neon";
+import { Choice, Hold, Readout, RunBar, StateDot, Tag, type Tone } from "@neon";
 
 import { api, type StartOptions } from "@/lib/api";
 import { useAction } from "@/hooks/use-action";
@@ -66,9 +63,6 @@ export function RunControls({
   const { pending, run } = useAction();
 
   const [note, setNote] = useState("");
-  const [runNumber, setRunNumber] = useState<number | "">("");
-  /** The NEXT number being edited; null while it is shown as a tag. */
-  const [editing, setEditing] = useState<string | null>(null);
   const [untilStopped, setUntilStopped] = useState(true);
   const [acqTime, setAcqTime] = useState(3600);
   const [period, setPeriod] = useState(1000);
@@ -78,32 +72,21 @@ export function RunControls({
   const profile = profiles.find((each) => each.id === profileId) ?? null;
   const nextNumber = profile?.next_run ?? 0;
 
-  // Numbering is per profile, so a number typed for one means something else
-  // in another.
-  useEffect(() => {
-    setRunNumber("");
-    setEditing(null);
-  }, [profileId]);
-
   const running = status
     ? ["starting", "running", "stopping"].includes(status.state)
     : false;
-  const blocked = !device?.ok || !profile;
+  const blocked = running
+    ? "the module takes one run at a time — stop this one first"
+    : !device?.ok
+      ? "the module cannot be opened — see the Module tab"
+      : !profile
+        ? "pick a profile first"
+        : null;
 
-  // Set: the typed number is the one the next run asks for (blank or the
-  // profile's own next number means "the next one").
-  const settle = () => {
-    if (editing === null) return runNumber;
-    const n = Number(editing);
-    const value: number | "" = editing.trim() === "" || !Number.isInteger(n) || n < 0 || n === nextNumber ? "" : n;
-    setRunNumber(value);
-    setEditing(null);
-    return value;
-  };
-
-  const start = () => {
-    // Start with the box still open counts as pressing Set first.
-    const chosen = settle();
+  /** `label` is RunBar's: "" for the profile's next number, else the number typed. */
+  const start = (label: string) => {
+    const n = Number(label);
+    const chosen: number | "" = label === "" || !Number.isInteger(n) || n < 0 ? "" : n;
     return run(
       "start",
       async () => {
@@ -139,43 +122,25 @@ export function RunControls({
         {/* What this run IS (fixed: its number, its profile) on a line of its
             own; below it, what it is DOING (NEON rule 4). */}
         <div className="mte-runtags">
-          {running ? (
-            <Tag label="RUN" on>{status?.mode === "monitor" ? "monitor" : (status?.run_number ?? "—")}</Tag>
-          ) : monitor ? (
-            <Tag label="NEXT">no number</Tag>
-          ) : editing === null ? (
-            <button
-              type="button"
-              className="mte-tagkey"
-              title="Change the number the next run takes"
-              disabled={!profile}
-              onClick={() => setEditing(String(runNumber === "" ? nextNumber : runNumber))}
-            >
-              <Tag label="NEXT">{runNumber === "" ? nextNumber : runNumber}</Tag>
-            </button>
-          ) : (
-            <span className="mte-nextedit">
-              <input
-                className="neon-input num"
-                type="number"
-                min={0}
-                autoFocus
-                value={editing}
-                onChange={(e) => setEditing(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") settle();
-                  if (e.key === "Escape") setEditing(null);
-                }}
-              />
-              <Command small onRun={() => settle()}>
-                Set
-              </Command>
-            </span>
-          )}
-          {(status?.profile?.name ?? profile?.name) ? (
-            <Tag label="PROFILE">{running ? (status?.profile?.name ?? profile?.name) : profile?.name}</Tag>
-          ) : null}
-          <RunState status={status} />
+          {/* Numbering is per profile: a new profile starts the typed number over (key). */}
+          <RunBar
+            key={profileId ?? ""}
+            run={running ? (status?.mode === "monitor" ? "monitor" : String(status?.run_number ?? "—")) : null}
+            next={monitor ? "no number" : String(nextNumber)}
+            control
+            busy={pending === "start" || pending === "stop"}
+            blocked={blocked}
+            onStart={(label) => void start(monitor ? "" : label)}
+            onStop={() => void stop()}
+            extra={
+              <>
+                {(status?.profile?.name ?? profile?.name) ? (
+                  <Tag label="PROFILE">{running ? (status?.profile?.name ?? profile?.name) : profile?.name}</Tag>
+                ) : null}
+                <RunState status={status} />
+              </>
+            }
+          />
         </div>
 
         <Group justify="space-between" align="flex-end" wrap="wrap" gap="lg">
@@ -187,39 +152,6 @@ export function RunControls({
             />
             <Readout label="Periods read" value={<Hold reserve={["8 888 888"]}>{formatCount(status?.rows ?? 0)}</Hold>} />
             <Readout label="Time stamps" value={<Hold reserve={["88 888 888"]}>{formatCount(status?.stamp_events ?? 0)}</Hold>} />
-          </Group>
-
-          <Group gap="sm">
-            <Tooltip
-              label={
-                !device?.ok
-                  ? "The module cannot be opened — see the Module tab."
-                  : !profile
-                    ? "Pick a profile first."
-                    : "Start acquisition"
-              }
-            >
-              <div>
-                <Button
-                  leftSection={<Play size={16} />}
-                  disabled={running || blocked}
-                  loading={pending === "start"}
-                  onClick={start}
-                >
-                  {monitor ? "Monitor" : "Start"}
-                </Button>
-              </div>
-            </Tooltip>
-            <Button
-              color="red"
-              variant={running ? "filled" : "default"}
-              leftSection={<Square size={15} />}
-              disabled={!running}
-              loading={pending === "stop"}
-              onClick={stop}
-            >
-              Stop
-            </Button>
           </Group>
         </Group>
 
